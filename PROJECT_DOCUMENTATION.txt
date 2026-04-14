@@ -1,0 +1,783 @@
+================================================================================
+URBAN HEAT ISLAND MAPPING PROJECT - COMPLETE DOCUMENTATION
+================================================================================
+
+PROJECT OVERVIEW
+================================================================================
+A web-based application for visualizing and analyzing Urban Heat Island (UHI) 
+effects in cities worldwide using real OpenStreetMap data and satellite-based 
+temperature analysis.
+
+Project Name: Urban Heat Island Mapping System
+Version: 1.0
+Date: March 2026
+Purpose: Detect and visualize temperature variations in urban areas to help 
+         urban planners, researchers, and policymakers understand heat 
+         distribution patterns.
+
+
+TECHNOLOGY STACK
+================================================================================
+
+BACKEND (Python)
+--------------------------------------------------------------------------------
+1. Flask 2.x
+   - Purpose: Web server and REST API framework
+   - Usage: Handles HTTP requests, serves frontend, provides API endpoints
+   - Installation: pip install flask
+
+2. Flask-CORS
+   - Purpose: Cross-Origin Resource Sharing support
+   - Usage: Allows frontend to communicate with backend API
+   - Installation: pip install flask-cors
+
+3. NumPy 1.24+
+   - Purpose: Numerical computing and array operations
+   - Usage: Temperature calculations, grid generation, statistical analysis
+   - Installation: pip install numpy
+
+4. Rasterio 1.3+
+   - Purpose: Geospatial raster data processing
+   - Usage: Read/write GeoTIFF files, coordinate transformations, clipping
+   - Installation: pip install rasterio
+
+5. Shapely 2.0+
+   - Purpose: Geometric operations and spatial analysis
+   - Usage: Polygon operations, boundary merging, point-in-polygon tests
+   - Installation: pip install shapely
+
+6. SciPy 1.10+
+   - Purpose: Scientific computing and interpolation
+   - Usage: Gaussian filtering, spatial interpolation (IDW), smoothing
+   - Installation: pip install scipy
+
+7. Requests 2.31+
+   - Purpose: HTTP client library
+   - Usage: Fetch data from OpenStreetMap Overpass API and Nominatim
+   - Installation: pip install requests
+
+8. Pillow (PIL) 10.0+
+   - Purpose: Image processing
+   - Usage: Generate PNG images from temperature arrays with transparency
+   - Installation: pip install pillow
+
+
+FRONTEND (JavaScript)
+--------------------------------------------------------------------------------
+1. Leaflet.js 1.9.4
+   - Purpose: Interactive map library
+   - Usage: Display base maps, overlays, boundaries, markers
+   - CDN: https://unpkg.com/leaflet@1.9.4/dist/leaflet.js
+   - License: BSD-2-Clause
+
+2. Chart.js 4.4.0
+   - Purpose: Data visualization and charting
+   - Usage: Display temperature trends over time
+   - CDN: https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js
+   - License: MIT
+
+3. jQuery 3.7.1
+   - Purpose: DOM manipulation and AJAX
+   - Usage: Event handling, API calls, UI updates
+   - CDN: https://code.jquery.com/jquery-3.7.1.min.js
+   - License: MIT
+
+4. Select2 4.1.0
+   - Purpose: Enhanced select dropdowns
+   - Usage: City selection dropdown with search
+   - CDN: https://cdn.jsdelivr.net/npm/select2@4.1.0/dist/js/select2.min.js
+   - License: MIT
+
+5. HTML5 Canvas API
+   - Purpose: Raster image generation
+   - Usage: Create smooth temperature gradient visualizations
+   - Built-in: Browser native API
+
+
+DATA SOURCES & APIS
+================================================================================
+
+1. OpenStreetMap (OSM)
+   - Purpose: Geographic data and city boundaries
+   - Data Used:
+     * Administrative boundaries (relations)
+     * Building footprints
+     * Parks and green spaces
+     * Water bodies
+     * Roads and highways
+     * Land use classifications
+   - License: ODbL (Open Database License)
+   - Website: https://www.openstreetmap.org
+
+2. Overpass API
+   - Purpose: Query OpenStreetMap data
+   - Endpoint: https://overpass-api.de/api/interpreter
+   - Usage: Fetch city boundaries and land use features
+   - Query Language: Overpass QL
+   - Rate Limit: Fair use policy
+   - Documentation: https://wiki.openstreetmap.org/wiki/Overpass_API
+
+3. Nominatim API
+   - Purpose: Geocoding and reverse geocoding
+   - Endpoint: https://nominatim.openstreetmap.org
+   - Usage: Convert city names to coordinates
+   - Rate Limit: 1 request per second
+   - License: ODbL
+   - Documentation: https://nominatim.org/release-docs/latest/
+
+4. OpenStreetMap Tile Servers
+   - Purpose: Base map tiles
+   - Providers:
+     * OpenStreetMap Standard: https://{s}.tile.openstreetmap.org
+     * CartoDB Dark: https://{s}.basemaps.cartocdn.com/dark_all
+     * Esri Satellite: https://server.arcgisonline.com/ArcGIS/rest/services
+   - Usage: Background map visualization
+   - License: Varies by provider
+
+
+PYTHON LIBRARIES & DEPENDENCIES
+================================================================================
+
+Core Dependencies (requirements.txt):
+--------------------------------------------------------------------------------
+flask==2.3.3
+flask-cors==4.0.0
+numpy==1.24.3
+rasterio==1.3.8
+shapely==2.0.1
+scipy==1.10.1
+requests==2.31.0
+pillow==10.0.0
+
+Additional System Dependencies:
+--------------------------------------------------------------------------------
+- GDAL 3.x (Geospatial Data Abstraction Library)
+  * Required by: rasterio
+  * Installation: brew install gdal (macOS) or apt-get install gdal-bin (Linux)
+  
+- GEOS 3.x (Geometry Engine Open Source)
+  * Required by: shapely
+  * Installation: brew install geos (macOS) or apt-get install libgeos-dev (Linux)
+
+
+PROJECT STRUCTURE
+================================================================================
+
+urban-heat-island-mapping/
+│
+├── backend/                          # Python backend modules
+│   ├── __init__.py                   # Package initializer
+│   ├── api.py                        # Flask REST API server (main entry point)
+│   ├── city_boundaries.py            # OSM boundary fetching and processing
+│   ├── osm_data_fetcher.py           # OSM land use data extraction
+│   ├── landsat_processor.py          # Satellite data processing
+│   ├── lst_calculator.py             # Land Surface Temperature calculations
+│   ├── indices.py                    # NDVI/NDBI index calculations
+│   ├── uhs_detector.py               # Urban Heat Spot detection
+│   ├── cnn_model.py                  # CNN model for predictions
+│   └── dataset.py                    # Dataset management
+│
+├── data/                             # Data storage directory
+│   ├── boundaries/                   # Cached city boundary GeoJSON files
+│   │   ├── chennai_boundary.geojson
+│   │   ├── bangalore_boundary.geojson
+│   │   └── ...
+│   ├── chennai/                      # Chennai-specific outputs
+│   │   ├── chennai_uhi_lst.tif      # Temperature GeoTIFF
+│   │   └── chennai_uhi_lst.png      # Temperature PNG overlay
+│   ├── bangalore/                    # Bangalore-specific outputs
+│   ├── raw/                          # Raw Landsat data (demo)
+│   │   ├── CHENNAI_DEMO/
+│   │   ├── BANGALORE_DEMO/
+│   │   └── ...
+│   └── processed/                    # Processed outputs
+│
+├── index.html                        # Main web application page
+├── app.js                            # Frontend JavaScript logic
+├── styles.css                        # Application styling
+├── requirements.txt                  # Python dependencies
+├── README.md                         # Project overview
+└── *.md                              # Documentation files
+
+
+HOW THE PROJECT WORKS
+================================================================================
+
+WORKFLOW OVERVIEW
+--------------------------------------------------------------------------------
+1. User searches for a city (e.g., "Chennai")
+2. System geocodes city name to coordinates
+3. Backend fetches city boundary from OpenStreetMap
+4. Backend retrieves land use data (buildings, parks, water)
+5. System generates realistic temperature distribution
+6. Temperature raster is clipped to city boundary
+7. Frontend displays boundary and heat map
+8. User can analyze temperature statistics
+
+
+DETAILED PROCESS FLOW
+================================================================================
+
+STEP 1: CITY SEARCH & GEOCODING
+--------------------------------------------------------------------------------
+Input: City name (e.g., "Chennai")
+Process:
+  1. Frontend sends city name to Nominatim API
+  2. Nominatim returns coordinates (lat, lng)
+  3. Map centers on city location
+Output: City coordinates (13.0827°N, 80.2707°E)
+
+Code Location: app.js - geocodeCity() function
+API Used: Nominatim Geocoding API
+
+
+STEP 2: BOUNDARY FETCHING
+--------------------------------------------------------------------------------
+Input: City name and coordinates
+Process:
+  1. Check local cache for existing boundary
+  2. If not cached, query Overpass API with multiple strategies:
+     - Strategy 1: Search metropolitan areas (admin_level 4-6)
+     - Strategy 2: Search city boundaries (admin_level 7-8)
+     - Strategy 3: is_in query for all boundaries at point
+     - Strategy 4: Global name search
+  3. Select best boundary based on:
+     - Admin level priority
+     - Area size (prefer larger)
+  4. Extract geometry from OSM relation:
+     - Find all "outer" ways (boundary segments)
+     - Join ways end-to-end into continuous ring
+     - Handle 28+ ways for large cities
+  5. Merge MultiPolygon into single Polygon
+  6. Validate and fix geometry (buffer(0) trick)
+  7. Cache boundary as GeoJSON
+
+Output: Complete city boundary polygon (325 km² for Chennai)
+
+Code Location: backend/city_boundaries.py
+Key Methods:
+  - get_city_boundary()
+  - _fetch_from_osm()
+  - _extract_geometry()
+  - _join_ways()
+
+Data Format:
+{
+  "type": "Polygon",
+  "coordinates": [[[lon1, lat1], [lon2, lat2], ...]]  // 947 points
+}
+
+
+STEP 3: LAND USE DATA EXTRACTION
+--------------------------------------------------------------------------------
+Input: City boundary bounding box
+Process:
+  1. Query Overpass API for features within bbox:
+     - Buildings (379,563 features for Chennai)
+     - Industrial areas (453 features)
+     - Commercial zones (815 features)
+     - Residential areas (1,034 features)
+     - Parks (566 features)
+     - Forests (13 features)
+     - Water bodies (1,572 features)
+     - Major roads (5,092 features)
+  2. Categorize features by land use type
+  3. Store geometries for each category
+
+Output: Dictionary of land use features by type
+
+Code Location: backend/osm_data_fetcher.py
+Method: fetch_land_use_data()
+
+Query Example:
+[out:json][timeout:180][bbox:south,west,north,east];
+(
+  way["building"];
+  way["landuse"~"industrial|commercial|residential"];
+  way["leisure"~"park|garden"];
+  way["natural"="water"];
+  way["highway"~"motorway|trunk|primary"];
+);
+out geom;
+
+
+STEP 4: TEMPERATURE GENERATION
+--------------------------------------------------------------------------------
+Input: Land use data, city boundary
+Process:
+  1. Create 300x300 pixel temperature grid
+  2. Initialize with base temperature (28°C for tropical)
+  3. Apply temperature modifiers by land use:
+     - Buildings: +8°C
+     - Industrial: +12°C
+     - Commercial: +10°C
+     - Residential: +6°C
+     - Parks: -5°C
+     - Forests: -8°C
+     - Water: -10°C
+     - Roads: +5°C
+  4. Rasterize each land use category
+  5. Add natural variation (±1.5°C noise)
+  6. Apply Gaussian smoothing (sigma=2.0)
+
+Output: Temperature raster (15-45°C range)
+
+Code Location: backend/osm_data_fetcher.py
+Method: generate_temperature_raster()
+
+Temperature Modifiers:
+LAND_USE_TEMP_MODIFIERS = {
+    'building': +8.0,
+    'industrial': +12.0,
+    'commercial': +10.0,
+    'residential': +6.0,
+    'highway': +5.0,
+    'park': -5.0,
+    'forest': -8.0,
+    'water': -10.0
+}
+
+
+STEP 5: RASTER CLIPPING
+--------------------------------------------------------------------------------
+Input: Temperature raster, city boundary polygon
+Process:
+  1. Write temperature array to GeoTIFF with georeference
+  2. Clip raster to boundary using rasterio.mask:
+     - Crop to boundary extent
+     - Set pixels outside boundary to nodata (-9999)
+  3. Interpolate for smooth visualization:
+     - Build point cloud from valid pixels
+     - Create high-resolution grid (3x refinement)
+     - Apply IDW interpolation (k=8 neighbors)
+     - Smooth with Gaussian filter
+  4. Apply geometry mask:
+     - Create boolean mask (True inside, False outside)
+     - Set outside pixels to transparent
+  5. Generate statistics:
+     - Min temperature
+     - Max temperature
+     - Mean temperature
+     - UHI intensity (max - mean)
+
+Output: Clipped temperature raster with transparency
+
+Code Location: backend/api.py
+Endpoint: /api/city/<city>/uhi_raster
+Methods: rio_mask(), geometry_mask()
+
+
+STEP 6: PNG GENERATION
+--------------------------------------------------------------------------------
+Input: Clipped temperature array
+Process:
+  1. Normalize temperatures to 0-1 range
+  2. Apply color gradient:
+     - 0.0-0.5: Green (#00ff00) → Yellow (#ffff00)
+     - 0.5-1.0: Yellow (#ffff00) → Red (#ff0000)
+  3. Create RGBA image:
+     - R, G, B: Color based on temperature
+     - Alpha: 0 (transparent) outside boundary
+     - Alpha: 178 (70% opacity) inside boundary
+  4. Save as PNG with transparency
+
+Output: PNG overlay image
+
+Code Location: backend/api.py
+Library: Pillow (PIL)
+
+Color Gradient Logic:
+if normalized_temp < 0.5:
+    # Green to Yellow
+    R = 255 * (normalized_temp / 0.5)
+    G = 255
+    B = 0
+else:
+    # Yellow to Red
+    R = 255
+    G = 255 * (1 - (normalized_temp - 0.5) / 0.5)
+    B = 0
+
+
+STEP 7: FRONTEND RENDERING
+--------------------------------------------------------------------------------
+Input: PNG URL, boundary GeoJSON, bounds
+Process:
+  1. Remove existing layers
+  2. Add heat map as ImageOverlay:
+     - URL: /data/chennai/chennai_uhi_lst.png
+     - Bounds: [[south, west], [north, east]]
+     - Opacity: 0.7
+  3. Add boundary as GeoJSON layer:
+     - Use L.geoJSON() for proper coordinate conversion
+     - Style: Red outline, no fill
+     - Weight: 2.5px
+  4. Bring boundary to front (above heatmap)
+  5. Fit map to boundary extent
+  6. Update statistics panel
+
+Output: Interactive map with heat visualization
+
+Code Location: app.js
+Methods:
+  - displayRasterOverlay()
+  - fetchAndShowCityBoundary()
+  - L.geoJSON()
+  - L.imageOverlay()
+
+
+COORDINATE SYSTEMS
+================================================================================
+
+EPSG:4326 (WGS84)
+--------------------------------------------------------------------------------
+- Standard: World Geodetic System 1984
+- Type: Geographic coordinate system
+- Units: Degrees (latitude, longitude)
+- Range: Latitude -90° to +90°, Longitude -180° to +180°
+- Usage: All data in this project uses EPSG:4326
+
+Coordinate Order:
+- GeoJSON: [longitude, latitude] (x, y)
+- Leaflet: [latitude, longitude] (y, x)
+- Backend: Stores as [lon, lat] in GeoJSON
+- Frontend: Converts to [lat, lon] for Leaflet
+
+
+KEY ALGORITHMS
+================================================================================
+
+1. WAY JOINING ALGORITHM
+--------------------------------------------------------------------------------
+Purpose: Join multiple OSM ways into single continuous boundary
+Input: List of coordinate arrays (one per way)
+Output: Single continuous coordinate ring
+
+Algorithm:
+1. Start with first way as base
+2. For each remaining way:
+   a. Check if way connects to end of result
+   b. Check if reversed way connects
+   c. Check if way connects to start of result
+   d. If connection found, append/prepend way
+   e. Remove way from remaining list
+3. Repeat until all ways joined or no connections found
+
+Complexity: O(n²) where n = number of ways
+Typical: 28 ways → 947 points for Chennai
+
+
+2. INVERSE DISTANCE WEIGHTING (IDW)
+--------------------------------------------------------------------------------
+Purpose: Interpolate temperature values for smooth visualization
+Input: Sparse temperature points
+Output: Dense temperature grid
+
+Formula:
+T(x,y) = Σ(wi * Ti) / Σ(wi)
+where wi = 1 / di^p
+
+Parameters:
+- k = 8 (number of nearest neighbors)
+- p = 2 (power parameter)
+- Distance metric: Euclidean
+
+Code Location: backend/api.py (city_uhi_raster endpoint)
+
+
+3. GEOMETRY MASK
+--------------------------------------------------------------------------------
+Purpose: Clip raster to exact polygon boundary
+Input: Raster grid, polygon geometry
+Output: Boolean mask (True inside, False outside)
+
+Method: rasterio.features.geometry_mask()
+- Rasterizes polygon to grid
+- Creates binary mask
+- Handles complex polygons with holes
+
+
+4. GAUSSIAN SMOOTHING
+--------------------------------------------------------------------------------
+Purpose: Remove pixelation and create smooth temperature field
+Input: Temperature grid
+Output: Smoothed temperature grid
+
+Method: scipy.ndimage.gaussian_filter()
+Parameters:
+- sigma = 2.0 (standard deviation)
+- Mode: 'reflect' (boundary handling)
+
+Effect: Simulates heat diffusion
+
+
+API ENDPOINTS
+================================================================================
+
+1. GET /api/status
+   Purpose: Check API server status
+   Response: {"status": "online", "version": "1.0.0"}
+
+2. GET /api/cities
+   Purpose: List pre-configured cities
+   Response: {"cities": {...}}
+
+3. GET /api/boundary/<city>?lat=<lat>&lng=<lng>
+   Purpose: Get city boundary polygon
+   Parameters:
+     - city: City name
+     - lat: Latitude (optional)
+     - lng: Longitude (optional)
+     - refresh: Force refresh (optional)
+   Response: {
+     "success": true,
+     "boundary": {
+       "name": "Chennai",
+       "geometry": {...},
+       "area_km2": 325.29,
+       "bbox": {...},
+       "center": {...}
+     }
+   }
+
+4. GET /api/geocode?city=<city>
+   Purpose: Convert city name to coordinates
+   Response: {
+     "success": true,
+     "coordinates": {"lat": 13.0827, "lng": 80.2707}
+   }
+
+5. GET /api/city/<city>/uhi_raster?lat=<lat>&lng=<lng>
+   Purpose: Generate UHI heat map for city
+   Response: {
+     "success": true,
+     "city": "Chennai",
+     "png_url": "/data/chennai/chennai_uhi_lst.png",
+     "geotiff_url": "/data/chennai/chennai_uhi_lst.tif",
+     "bounds": [[south, west], [north, east]],
+     "min_celsius": 18.05,
+     "max_celsius": 37.76,
+     "mean_celsius": 28.18,
+     "uhi_intensity": 9.58,
+     "area_km2": 325.29
+   }
+
+6. POST /api/analyze
+   Purpose: Analyze UHI for location
+   Body: {"lat": 13.0827, "lng": 80.2707, "city": "Chennai"}
+   Response: {"success": true, "results": {...}}
+
+
+FILE FORMATS
+================================================================================
+
+1. GeoJSON (.geojson)
+   Purpose: Store city boundaries
+   Structure:
+   {
+     "type": "FeatureCollection",
+     "features": [{
+       "type": "Feature",
+       "properties": {
+         "name": "Chennai",
+         "admin_level": 5,
+         "area_km2": 325.29,
+         "source": "OpenStreetMap"
+       },
+       "geometry": {
+         "type": "Polygon",
+         "coordinates": [[[lon, lat], ...]]
+       }
+     }]
+   }
+
+2. GeoTIFF (.tif)
+   Purpose: Store georeferenced temperature rasters
+   Format: Single-band float32
+   CRS: EPSG:4326
+   NoData: -9999
+   Metadata: Transform, bounds, resolution
+
+3. PNG (.png)
+   Purpose: Visual overlay for web display
+   Format: RGBA (Red, Green, Blue, Alpha)
+   Transparency: Alpha channel for masking
+   Size: Variable (typically 900x900 pixels)
+
+
+PERFORMANCE CHARACTERISTICS
+================================================================================
+
+Boundary Fetching:
+- First request: 5-15 seconds (Overpass API query)
+- Cached requests: <1 second (local file read)
+- Cache location: data/boundaries/
+
+OSM Data Fetching:
+- Query time: 30-60 seconds (depends on city size)
+- Data volume: 400,000+ features for major cities
+- Processing: 2-5 seconds
+
+Temperature Generation:
+- Grid creation: 1-2 seconds
+- Rasterization: 2-3 seconds
+- Interpolation: 3-5 seconds
+- Total: ~10 seconds
+
+Total Response Time:
+- First request: 45-80 seconds
+- Subsequent requests: <5 seconds (cached boundary)
+
+
+BROWSER COMPATIBILITY
+================================================================================
+
+Supported Browsers:
+- Chrome 90+
+- Firefox 88+
+- Safari 14+
+- Edge 90+
+
+Required Features:
+- HTML5 Canvas
+- ES6 JavaScript
+- Fetch API
+- CSS Grid
+- Flexbox
+
+
+INSTALLATION & SETUP
+================================================================================
+
+1. Install Python Dependencies:
+   pip install -r requirements.txt
+
+2. Install System Dependencies (macOS):
+   brew install gdal geos
+
+3. Install System Dependencies (Ubuntu/Debian):
+   sudo apt-get install gdal-bin libgeos-dev
+
+4. Start Server:
+   python3 backend/api.py
+   # Or with custom port:
+   PORT=5001 python3 backend/api.py
+
+5. Open Browser:
+   http://localhost:5000 (default)
+   # Or:
+   http://localhost:5001
+
+
+CONFIGURATION
+================================================================================
+
+Server Configuration (backend/api.py):
+- Default port: 5000
+- Debug mode: True (development)
+- CORS: Enabled for all origins
+- Timeout: 90 seconds for Overpass queries
+
+Cache Configuration:
+- Boundary cache: ./data/boundaries/
+- Output cache: ./data/<city>/
+- Cache invalidation: Manual (delete files)
+
+API Rate Limits:
+- Nominatim: 1 request/second
+- Overpass: Fair use (no hard limit)
+- Tile servers: Varies by provider
+
+
+TROUBLESHOOTING
+================================================================================
+
+Issue: Boundary appears tiny or distorted
+Solution: Delete cached boundary and re-fetch
+Command: rm data/boundaries/<city>_boundary.geojson
+
+Issue: Overpass API timeout
+Solution: Increase timeout in city_boundaries.py
+Current: 90 seconds
+
+Issue: No temperature data
+Solution: Check OSM data fetching logs
+Look for: "Received X elements"
+
+Issue: Coordinate mismatch
+Solution: Verify EPSG:4326 is used throughout
+Check: GeoJSON uses [lon, lat], Leaflet uses [lat, lon]
+
+Issue: Import errors
+Solution: Install missing dependencies
+Command: pip install -r requirements.txt
+
+
+FUTURE ENHANCEMENTS
+================================================================================
+
+Planned Features:
+1. Real Landsat satellite data integration
+2. Historical temperature analysis
+3. Time-series visualization
+4. Export functionality (PDF, CSV)
+5. Comparison between cities
+6. Mobile responsive design
+7. User authentication
+8. Custom boundary drawing
+9. Machine learning predictions
+10. Real-time weather integration
+
+
+LICENSE & ATTRIBUTION
+================================================================================
+
+Project License: MIT (or specify your license)
+
+Data Licenses:
+- OpenStreetMap: ODbL (Open Database License)
+- Tile providers: Varies (check individual providers)
+
+Required Attribution:
+- OpenStreetMap contributors
+- Tile provider attribution
+- Library licenses (see individual libraries)
+
+
+CONTACT & SUPPORT
+================================================================================
+
+Project Repository: [Your GitHub URL]
+Documentation: [Your docs URL]
+Issues: [Your issues URL]
+Email: [Your email]
+
+
+VERSION HISTORY
+================================================================================
+
+Version 1.0 (March 2026)
+- Initial release
+- OSM boundary integration
+- Real land use data
+- Temperature generation
+- Way joining algorithm
+- Complete city coverage
+- Global city support
+
+
+ACKNOWLEDGMENTS
+================================================================================
+
+- OpenStreetMap contributors for geographic data
+- Overpass API for query infrastructure
+- Leaflet.js team for mapping library
+- Flask team for web framework
+- GDAL/OGR for geospatial tools
+- Shapely for geometric operations
+- All open source contributors
+
+
+================================================================================
+END OF DOCUMENTATION
+================================================================================

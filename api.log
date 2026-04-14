@@ -1,0 +1,60 @@
+============================================================
+🌡️  Urban Heat Island Analysis API (Simplified)
+============================================================
+
+Starting server...
+API will be available at: http://localhost:5000
+
+Endpoints:
+  - GET  /                    : API documentation
+  - GET  /api/status          : Server status
+  - GET  /api/health          : Health check
+  - GET  /api/cities          : List cities
+  - POST /api/analyze         : Full UHI analysis
+  - POST /api/indices         : Calculate NDVI/NDBI
+  - POST /api/lst             : Calculate LST
+  - POST /api/uhs             : Detect hotspots
+
+Note: This simplified version does not require TensorFlow
+============================================================
+
+ * Serving Flask app 'api_simple'
+ * Debug mode: on
+[31m[1mWARNING: This is a development server. Do not use it in a production deployment. Use a production WSGI server instead.[0m
+ * Running on all addresses (0.0.0.0)
+ * Running on http://127.0.0.1:5000
+ * Running on http://10.223.161.12:5000
+[33mPress CTRL+C to quit[0m
+ * Restarting with stat
+ * Debugger is active!
+ * Debugger PIN: 302-484-150
+127.0.0.1 - - [01/Feb/2026 13:30:35] "GET /api/status HTTP/1.1" 200 -
+127.0.0.1 - - [01/Feb/2026 13:30:43] "GET /api/status HTTP/1.1" 200 -
+127.0.0.1 - - [01/Feb/2026 13:30:43] "GET /api/health HTTP/1.1" 200 -
+127.0.0.1 - - [01/Feb/2026 13:30:43] "GET /api/cities HTTP/1.1" 200 -
+127.0.0.1 - - [01/Feb/2026 13:30:43] "POST /api/analyze HTTP/1.1" 200 -
+127.0.0.1 - - [01/Feb/2026 13:30:50] "POST /api/analyze HTTP/1.1" 200 -
+============================================================
+🌡️  Urban Heat Island Analysis API (Simplified)
+============================================================
+
+Starting server...
+API will be available at: http://localhost:5000
+
+Endpoints:
+  - GET  /                    : API documentation
+  - GET  /api/status          : Server status
+  - GET  /api/health          : Health check
+  - GET  /api/cities          : List cities
+  - POST /api/analyze         : Full UHI analysis
+  - POST /api/indices         : Calculate NDVI/NDBI
+  - POST /api/lst             : Calculate LST
+  - POST /api/uhs             : Detect hotspots
+
+Note: This simplified version does not require TensorFlow
+============================================================
+
+Analyzing location: New York (40.7128, -74.006)
+Analyzing location: New York (40.7128, -74.006)
+/Library/Frameworks/Python.framework/Versions/3.11/lib/python3.11/multiprocessing/resource_tracker.py:224: UserWarning: resource_tracker: There appear to be 1 leaked semaphore objects to clean up at shutdown
+  warnings.warn('resource_tracker: There appear to be %d '

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Chennai Urban Heat Island (UHI) Map</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body { font-family: system-ui, sans-serif; background: #1a1a1a; color: #e0e0e0; }
+    #map { width: 100vw; height: 100vh; }
+    .legend {
+      position: absolute; bottom: 24px; left: 24px; z-index: 1000;
+      background: rgba(0,0,0,0.75); padding: 12px 16px; border-radius: 8px;
+      font-size: 12px; line-height: 1.4;
+    }
+    .legend h4 { margin-bottom: 8px; font-weight: 600; }
+    .legend-gradient {
+      width: 200px; height: 12px; margin: 6px 0;
+      background: linear-gradient(to right, #00ff00, #ffff00, #ff0000);
+      border-radius: 4px;
+    }
+    .legend-labels { display: flex; justify-content: space-between; width: 200px; }
+  </style>
+</head>
+<body>
+  <div id="map"></div>
+  <div class="legend">
+    <h4>Land Surface Temperature</h4>
+    <div class="legend-gradient"></div>
+    <div class="legend-labels"><span>Low</span><span>High</span></div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.heat/0.2.0/leaflet-heat.js"></script>
+  <script>
+(function () {
+  'use strict';
+
+  // Chennai centre (approx)
+  var CHENNAI_CENTRE = [13.0827, 80.2707];
+
+  // Point-in-polygon (ray casting)
+  function pointInPolygon(lng, lat, polygon) {
+    var x = lng, y = lat, inside = false;
+    var n = polygon.length;
+    for (var i = 0, j = n - 1; i < n; j = i++) {
+      var xi = polygon[i][0], yi = polygon[i][1];
+      var xj = polygon[j][0], yj = polygon[j][1];
+      if (((yi > y) !== (yj > y)) && (x < (xj - xi) * (y - yi) / (yj - yi) + xi)) inside = !inside;
+    }
+    return inside;
+  }
+
+  // Normalize temperature to intensity 0–1 (e.g. 22–42 °C)
+  function tempToIntensity(temp, minT, maxT) {
+    return Math.max(0, Math.min(1, (temp - minT) / (maxT - minT || 1)));
+  }
+
+  // Generate sample UHI points: [lat, lng, temperature]
+  // In production replace with real LST points (Landsat-derived).
+  function generateSampleUHIData(boundaryPolygon) {
+    var points = [];
+    var baseLat = CHENNAI_CENTRE[0], baseLng = CHENNAI_CENTRE[1];
+    var minT = 999, maxT = -999;
+    for (var latOff = -0.08; latOff <= 0.08; latOff += 0.004) {
+      for (var lngOff = -0.08; lngOff <= 0.08; lngOff += 0.004) {
+        var lat = baseLat + latOff, lng = baseLng + lngOff;
+        if (boundaryPolygon && !pointInPolygon(lng, lat, boundaryPolygon)) continue;
+        var dist = Math.sqrt(latOff * latOff + lngOff * lngOff);
+        var temp = 28 + (0.12 - dist) * 80 + (Math.random() - 0.5) * 2;
+        temp = Math.max(24, Math.min(40, temp));
+        points.push([lat, lng, temp]);
+        if (temp < minT) minT = temp;
+        if (temp > maxT) maxT = temp;
+      }
+    }
+    return { points: points, minT: minT, maxT: maxT };
+  }
+
+  // Fetch Chennai boundary from Overpass (admin relation)
+  function fetchChennaiBoundary(cb) {
+    var q = '[out:json][timeout:25];relation["boundary"="administrative"]["admin_level"~"6|7|8"](around:25000,13.0827,80.2707);out geom;';
+    fetch('https://overpass-api.de/api/interpreter?data=' + encodeURIComponent(q), { headers: { 'Accept': 'application/json' } })
+      .then(function(r) { return r.json(); })
+      .then(function(json) {
+        var poly = null;
+        if (json.elements && json.elements.length > 0) {
+          var rel = json.elements[0];
+          if (rel.members) {
+            var outer = rel.members.filter(function(m) { return m.role === 'outer' && m.geometry; })[0];
+            if (outer && outer.geometry && outer.geometry.length >= 3)
+              poly = outer.geometry.map(function(n) { return [n.lon, n.lat]; });
+          }
+        }
+        if (!poly) {
+          var c = CHENNAI_CENTRE;
+          poly = [[80.05, 12.92], [80.35, 12.92], [80.35, 13.22], [80.05, 13.22], [80.05, 12.92]];
+        }
+        cb(poly);
+      })
+      .catch(function() { cb(null); });
+  }
+
+  // Build GeoJSON polygon from [lng,lat] ring
+  function polygonToGeoJSON(ring) {
+    if (!ring || ring.length < 3) return null;
+    var coords = ring.map(function(p) { return [p[0], p[1]]; });
+    coords.push(coords[0]);
+    return { type: 'Feature', properties: {}, geometry: { type: 'Polygon', coordinates: [coords] } };
+  }
+
+  // Dark basemap
+  var darkBasemap = L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+    attribution: '&copy; OpenStreetMap, &copy; CartoDB'
+  });
+
+  var map = L.map('map', {
+    center: CHENNAI_CENTRE,
+    zoom: 11,
+    layers: [darkBasemap]
+  });
+
+  var heatLayer = null;
+  var boundaryLayer = null;
+
+  function run() {
+    fetchChennaiBoundary(function(boundaryRing) {
+      var boundaryGeoJSON = boundaryRing ? polygonToGeoJSON(boundaryRing) : null;
+      var bounds = boundaryRing
+        ? L.latLngBounds(boundaryRing.map(function(p) { return [p[1], p[0]]; }))
+        : L.latLngBounds([12.9, 80.1], [13.2, 80.45]);
+
+      var data = generateSampleUHIData(boundaryRing);
+      var minT = data.minT, maxT = data.maxT;
+
+      // Input: lat, lng, temperature → leaflet-heat: [lat, lng, intensity 0–1]
+      var heatPoints = data.points.map(function(p) {
+        return [p[0], p[1], tempToIntensity(p[2], minT, maxT)];
+      });
+
+      // Large radius and blur for smooth, continuous surface (no blocky grid)
+      heatLayer = L.heatLayer(heatPoints, {
+        radius: 45,
+        blur: 35,
+        maxZoom: 16,
+        minOpacity: 0.2,
+        max: 1,
+        gradient: {
+          0.0: '#00ff00',
+          0.35: '#80ff00',
+          0.5: '#ffff00',
+          0.65: '#ff8000',
+          1.0: '#ff0000'
+        }
+      }).addTo(map);
+
+      if (boundaryGeoJSON) {
+        boundaryLayer = L.geoJSON(boundaryGeoJSON, {
+          style: {
+            color: '#fff',
+            weight: 2.5,
+            fill: true,
+            fillColor: 'transparent',
+            fillOpacity: 0
+          }
+        }).addTo(map);
+        map.fitBounds(boundaryLayer.getBounds(), { padding: [20, 20], maxZoom: 12 });
+      } else {
+        map.fitBounds(bounds, { padding: [20, 20], maxZoom: 12 });
+      }
+    });
+  }
+
+  run();
+})();
+  </script>
+</body>
+</html>

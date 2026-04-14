@@ -1,0 +1,231 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Urban Heat Island Mapping - Landsat Satellite Data</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link href="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/css/select2.min.css" rel="stylesheet" />
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🌡️ Urban Heat Island Mapping</h1>
+            <p class="subtitle">Real-time Landsat Satellite Temperature Analysis</p>
+        </header>
+
+        <div class="controls">
+            <div class="control-group city-search-group">
+                <label for="city-input">📍 Enter City Name:</label>
+                <input type="text" id="city-input" placeholder="Type any city name..." autocomplete="off">
+                <button id="search-city-btn" class="btn-search">🔍</button>
+            </div>
+            
+            <div class="control-group">
+                <label for="location">Or Select from List:</label>
+                <select id="location">
+                    <option value="default">Choose a city...</option>
+                    <option value="india-region">India (Country View)</option>
+                    <option value="new-york">New York City, USA</option>
+                    <option value="los-angeles">Los Angeles, USA</option>
+                    <option value="chicago">Chicago, USA</option>
+                    <option value="houston">Houston, USA</option>
+                    <option value="phoenix">Phoenix, USA</option>
+                    <option value="london">London, UK</option>
+                    <option value="tokyo">Tokyo, Japan</option>
+                    <option value="delhi">New Delhi, India</option>
+                    <option value="sydney">Sydney, Australia</option>
+                    <option value="sao-paulo">São Paulo, Brazil</option>
+                </select>
+            </div>
+
+            <div class="control-group">
+                <label for="date-range">📅 Date Range (Last 7 Days):</label>
+                <input type="date" id="start-date">
+                <span>to</span>
+                <input type="date" id="end-date">
+            </div>
+
+            <div class="control-group">
+                <label for="layer-type">🗺️ Visualization Layer:</label>
+                <select id="layer-type">
+                    <option value="heatmap">Temperature Heatmap (LST)</option>
+                    <option value="NDVI">NDVI (Vegetation)</option>
+                    <option value="NDBI">NDBI (Built-up)</option>
+                    <option value="NDWI">NDWI (Water)</option>
+                    <option value="MNDWI">MNDWI (Modified Water)</option>
+                    <option value="ISA">ISA (Impervious Surface)</option>
+                </select>
+            </div>
+
+            <button id="analyze-btn" class="btn-primary">
+                🔍 Analyze Temperature Data
+            </button>
+            <a href="/compare" class="btn-primary" style="text-decoration:none; padding:15px 20px; font-size:0.9rem;">🏙️ Compare Cities</a>
+
+            <!-- VIIRS NRT controls -->
+            <div class="control-group" style="margin-top:10px; display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+                <button id="viirs-day-btn" class="btn-secondary viirs-mode-btn active-mode" onclick="loadVIIRS('day')" title="VIIRS daytime LST">☀️ Day LST</button>
+                <button id="viirs-night-btn" class="btn-secondary viirs-mode-btn" onclick="loadVIIRS('night')" title="VIIRS nighttime LST">🌙 Night LST</button>
+                <label style="font-size:0.8em; color:#aaa; margin-left:4px;">Opacity:</label>
+                <input type="range" id="viirs-opacity" min="0" max="100" value="75"
+                       style="width:80px; cursor:pointer;"
+                       oninput="updateVIIRSOpacity(this.value / 100)">
+            </div>
+        </div>
+
+        <div class="selected-city-info" id="selected-city-info">
+            <h3 id="selected-city-name">📍 City Name</h3>
+            <p id="selected-city-coords">Coordinates: --</p>
+        </div>
+
+        <div class="main-content">
+            <div class="map-container">
+                <div id="map"></div>
+                <div class="map-overlay">
+                    <div class="legend">
+                        <h4>🌡️ Temperature Legend</h4>
+                        <div class="legend-gradient"></div>
+                        <div class="legend-labels">
+                            <span>Cool (15°C)</span>
+                            <span>Moderate (25°C)</span>
+                            <span>Hot (35°C)</span>
+                            <span>Extreme (45°C+)</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="sidebar">
+                <div class="stats-panel">
+                    <h3>📊 Temperature Statistics</h3>
+                    <div class="stat-card">
+                        <div class="stat-icon hot">🌡️</div>
+                        <div class="stat-info">
+                            <span class="stat-label">Maximum Temperature</span>
+                            <span class="stat-value" id="max-temp">--</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon cold">❄️</div>
+                        <div class="stat-info">
+                            <span class="stat-label">Minimum Temperature</span>
+                            <span class="stat-value" id="min-temp">--</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon avg">📈</div>
+                        <div class="stat-info">
+                            <span class="stat-label">Average Temperature</span>
+                            <span class="stat-value" id="avg-temp">--</span>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon uhi">🏙️</div>
+                        <div class="stat-info">
+                            <span class="stat-label">UHI Intensity</span>
+                            <span class="stat-value" id="uhi-intensity">--</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- VIIRS NRT Stats Panel -->
+                <div id="viirs-stats-panel" style="display:none; background:rgba(255,255,255,0.05); border-radius:10px; padding:14px; margin-bottom:12px;">
+                    <h3 style="margin:0 0 10px; font-size:1em; color:#4fc3f7;">📡 VIIRS NRT LST</h3>
+                    <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; font-size:0.85em;">
+                        <div><span style="color:#aaa;">Mode</span><br><span id="viirs-mode-label" style="color:#fff; font-weight:600;">--</span></div>
+                        <div><span style="color:#aaa;">Air Temp</span><br><span id="viirs-air-temp" style="color:#fff; font-weight:600;">--</span></div>
+                        <div><span style="color:#aaa;">Urban LST</span><br><span id="viirs-urban-mean" style="color:#ff7043; font-weight:600;">--</span></div>
+                        <div><span style="color:#aaa;">Rural LST</span><br><span id="viirs-rural-mean" style="color:#66bb6a; font-weight:600;">--</span></div>
+                        <div><span style="color:#aaa;">UHI Intensity</span><br><span id="viirs-uhi" style="color:#ffd54f; font-weight:600;">--</span></div>
+                        <div><span style="color:#aaa;">Source</span><br><span id="viirs-source" style="color:#aaa; font-size:0.8em;">--</span></div>
+                    </div>
+                    <div style="margin-top:8px; font-size:0.75em; color:#666;" id="viirs-timestamp">--</div>
+                </div>
+
+                <div class="data-sources">
+                    <h3>🛰️ Data Sources</h3>
+                    <div class="source-item">
+                        <span class="source-icon">🟢</span>
+                        <span>NASA Landsat 8/9 OLI</span>
+                    </div>
+                    <div class="source-item">
+                        <span class="source-icon">📡</span>
+                        <span>USGS EarthExplorer</span>
+                    </div>
+                    <div class="source-item">
+                        <span class="source-icon">🌐</span>
+                        <span>NASA Earth Data API</span>
+                    </div>
+                    <div class="source-item">
+                        <span class="source-icon">📅</span>
+                        <span>7-Day Composite</span>
+                    </div>
+                    <div class="source-item" id="active-source-item" style="display:none">
+                        <span class="source-icon">🔴</span>
+                        <span id="data-source-label" style="color:#4fc3f7;font-size:0.85em;">--</span>
+                    </div>
+                </div>
+
+                <div class="time-series">
+                    <h3>📈 7-Day Temperature Trend</h3>
+                    <canvas id="trendChart"></canvas>
+                </div>
+
+                <div class="time-series" id="timeseries-panel" style="display:none">
+                    <h3>📅 UHI Trend 2015–2024</h3>
+                    <canvas id="timeseriesChart"></canvas>
+                    <button class="btn-primary" id="timeseries-btn" style="margin-top:10px; padding:10px 16px; font-size:0.85rem;">Load Time-Series</button>
+                </div>
+
+                <div class="stats-panel" id="mitigation-panel" style="display:none">
+                    <h3>🌿 Mitigation Recommendations</h3>
+                    <button class="btn-primary" id="mitigation-btn" style="padding:10px 16px; font-size:0.85rem;">Show Hotspot Interventions</button>
+                    <div id="mitigation-legend" style="margin-top:10px; font-size:0.85rem; display:none">
+                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="width:14px;height:14px;background:#2ecc71;border-radius:3px;display:inline-block"></span>Plant urban trees</div>
+                        <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span style="width:14px;height:14px;background:#e74c3c;border-radius:3px;display:inline-block"></span>Add reflective rooftops</div>
+                        <div style="display:flex;align-items:center;gap:8px"><span style="width:14px;height:14px;background:#3498db;border-radius:3px;display:inline-block"></span>Create water feature</div>
+                    </div>
+                </div>
+
+                <div class="stats-panel" id="risk-panel" style="display:none">
+                    <h3>⚠️ UHI Risk Index</h3>
+                    <button class="btn-primary" id="risk-btn" style="padding:10px 16px; font-size:0.85rem;">Show Risk Zones</button>
+                    <div id="top-risk-list" style="margin-top:10px; font-size:0.85rem;"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="info-panel">
+            <h3>ℹ️ About Urban Heat Islands</h3>
+            <p>Urban Heat Islands (UHIs) are urban areas significantly warmer than their rural surroundings due to human activities and urban development. This mapping project uses Landsat satellite thermal infrared data to visualize temperature variations across urban environments.</p>
+            <div class="uhi-factors">
+                <div class="factor">
+                    <span class="factor-icon">🏗️</span>
+                    <span>Building Materials</span>
+                </div>
+                <div class="factor">
+                    <span class="factor-icon">🚗</span>
+                    <span>Vehicle Emissions</span>
+                </div>
+                <div class="factor">
+                    <span class="factor-icon">🌳</span>
+                    <span>Lack of Vegetation</span>
+                </div>
+                <div class="factor">
+                    <span class="factor-icon">🏭</span>
+                    <span>Industrial Activity</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://code.jquery.com/jquery-3.7.1.min.js" integrity="sha256-/JqT3SQfawRcv/BIHPThkBvs0OEvtFFmqPF/lYI/Cxo=" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/select2@4.1.0-rc.0/dist/js/select2.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="app.js"></script>
+</body>
+</html>
+

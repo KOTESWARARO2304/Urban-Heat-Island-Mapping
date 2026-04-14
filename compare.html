@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>UHI Multi-City Comparison</title>
+    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <style>
+        .compare-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 20px; margin: 20px 0; }
+        .city-card { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 20px; border: 1px solid rgba(255,255,255,0.1); }
+        .city-card h3 { color: #48dbfb; margin-bottom: 12px; }
+        .city-map { height: 250px; border-radius: 8px; margin-bottom: 12px; }
+        .metric-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid rgba(255,255,255,0.05); font-size: 0.9rem; }
+        .metric-label { color: #a0a0a0; }
+        .metric-value { color: #fff; font-weight: 600; }
+        .chart-container { background: rgba(255,255,255,0.05); border-radius: 12px; padding: 20px; margin: 20px 0; border: 1px solid rgba(255,255,255,0.1); }
+        .city-inputs { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 20px; }
+        .city-input-field { padding: 10px 14px; background: rgba(255,255,255,0.1); border: 1px solid rgba(72,219,251,0.3); border-radius: 8px; color: #fff; font-size: 0.95rem; width: 180px; }
+        .loading-overlay { text-align: center; padding: 40px; color: #48dbfb; font-size: 1.1rem; }
+        .back-link { color: #48dbfb; text-decoration: none; font-size: 0.95rem; }
+        .back-link:hover { text-decoration: underline; }
+        .error-msg { color: #ff6b6b; font-size: 0.85rem; margin-top: 4px; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <header>
+        <h1>🏙️ Multi-City UHI Comparison</h1>
+        <p class="subtitle">Compare Urban Heat Island data across cities</p>
+        <a href="/" class="back-link">← Back to main map</a>
+    </header>
+
+    <div class="controls">
+        <div class="city-inputs">
+            <input class="city-input-field" id="city1" placeholder="City 1 (e.g. Chennai)" value="Chennai">
+            <input class="city-input-field" id="city2" placeholder="City 2 (e.g. Bengaluru)" value="Bengaluru">
+            <input class="city-input-field" id="city3" placeholder="City 3 (optional)" value="">
+            <button class="btn-primary" id="compare-btn" onclick="runComparison()">🔍 Compare Cities</button>
+        </div>
+    </div>
+
+    <div id="loading" class="loading-overlay" style="display:none">⏳ Fetching UHI data for all cities...</div>
+    <div id="error-msg" class="error-msg" style="display:none"></div>
+
+    <div id="compare-results" style="display:none">
+        <div class="compare-grid" id="city-cards"></div>
+        <div class="chart-container">
+            <h3 style="color:#48dbfb; margin-bottom:15px">📊 Temperature Comparison</h3>
+            <canvas id="barChart" style="max-height:350px"></canvas>
+        </div>
+        <div class="chart-container">
+            <h3 style="color:#48dbfb; margin-bottom:15px">🕸️ Index Radar Chart</h3>
+            <canvas id="radarChart" style="max-height:350px"></canvas>
+        </div>
+    </div>
+</div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+<script>
+const CITY_COLORS = ['#ff6b6b', '#48dbfb', '#feca57'];
+let barChart, radarChart;
+const maps = {};
+
+async function runComparison() {
+    const cities = [
+        document.getElementById('city1').value.trim(),
+        document.getElementById('city2').value.trim(),
+        document.getElementById('city3').value.trim(),
+    ].filter(Boolean);
+
+    if (cities.length < 2) {
+        showError('Please enter at least 2 city names.');
+        return;
+    }
+
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('compare-results').style.display = 'none';
+    document.getElementById('error-msg').style.display = 'none';
+
+    try {
+        const resp = await fetch('/api/compare', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ cities })
+        });
+        const data = await resp.json();
+
+        if (!data.success) throw new Error(data.error);
+
+        renderResults(data.cities);
+    } catch (e) {
+        showError('Error: ' + e.message);
+    } finally {
+        document.getElementById('loading').style.display = 'none';
+    }
+}
+
+function showError(msg) {
+    const el = document.getElementById('error-msg');
+    el.textContent = msg;
+    el.style.display = 'block';
+}
+
+function renderResults(cities) {
+    document.getElementById('compare-results').style.display = 'block';
+    const cardsEl = document.getElementById('city-cards');
+    cardsEl.innerHTML = '';
+
+    cities.forEach((city, i) => {
+        if (city.error) {
+            cardsEl.innerHTML += `<div class="city-card"><h3>${city.city}</h3><p style="color:#ff6b6b">Error: ${city.error}</p></div>`;
+            return;
+        }
+        const color = CITY_COLORS[i];
+        cardsEl.innerHTML += `
+        <div class="city-card">
+            <h3 style="color:${color}">${city.city}</h3>
+            <div id="map-${i}" class="city-map"></div>
+            <div class="metric-row"><span class="metric-label">Max Temp</span><span class="metric-value" style="color:#ff6b6b">${city.max_temp}°C</span></div>
+            <div class="metric-row"><span class="metric-label">Min Temp</span><span class="metric-value" style="color:#48dbfb">${city.min_temp}°C</span></div>
+            <div class="metric-row"><span class="metric-label">Avg Temp</span><span class="metric-value">${city.avg_temp}°C</span></div>
+            <div class="metric-row"><span class="metric-label">UHI Intensity</span><span class="metric-value" style="color:#feca57">${city.uhi_intensity}°C</span></div>
+            <div class="metric-row"><span class="metric-label">NDVI Mean</span><span class="metric-value" style="color:#2ecc71">${city.ndvi_mean}</span></div>
+            <div class="metric-row"><span class="metric-label">NDBI Mean</span><span class="metric-value" style="color:#e74c3c">${city.ndbi_mean}</span></div>
+            <div class="metric-row"><span class="metric-label">Area</span><span class="metric-value">${city.area_km2} km²</span></div>
+        </div>`;
+    });
+
+    // Init mini maps after DOM update
+    setTimeout(() => {
+        cities.forEach((city, i) => {
+            if (city.error) return;
+            const mapEl = document.getElementById(`map-${i}`);
+            if (!mapEl || maps[i]) return;
+            const m = L.map(mapEl, { zoomControl: false, attributionControl: false });
+            L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png').addTo(m);
+            // Geocode and center
+            fetch(`https://nominatim.openstreetmap.org/search?format=json&q=${encodeURIComponent(city.city)}&limit=1`)
+                .then(r => r.json()).then(d => {
+                    if (d[0]) m.setView([parseFloat(d[0].lat), parseFloat(d[0].lon)], 10);
+                });
+            maps[i] = m;
+        });
+    }, 100);
+
+    renderCharts(cities.filter(c => !c.error));
+}
+
+function renderCharts(cities) {
+    const labels = cities.map(c => c.city);
+    const colors = cities.map((_, i) => CITY_COLORS[i]);
+
+    // Bar chart
+    if (barChart) barChart.destroy();
+    barChart = new Chart(document.getElementById('barChart'), {
+        type: 'bar',
+        data: {
+            labels,
+            datasets: [
+                { label: 'Max Temp (°C)', data: cities.map(c => c.max_temp), backgroundColor: 'rgba(255,107,107,0.7)' },
+                { label: 'Avg Temp (°C)', data: cities.map(c => c.avg_temp), backgroundColor: 'rgba(254,202,87,0.7)' },
+                { label: 'UHI Intensity (°C)', data: cities.map(c => c.uhi_intensity), backgroundColor: 'rgba(72,219,251,0.7)' },
+            ]
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { labels: { color: '#e0e0e0' } } },
+            scales: {
+                x: { ticks: { color: '#a0a0a0' }, grid: { color: 'rgba(255,255,255,0.05)' } },
+                y: { ticks: { color: '#a0a0a0' }, grid: { color: 'rgba(255,255,255,0.05)' } }
+            }
+        }
+    });
+
+    // Radar chart
+    if (radarChart) radarChart.destroy();
+    const normalize = (arr) => {
+        const mx = Math.max(...arr, 0.001);
+        return arr.map(v => Math.round((v / mx) * 100));
+    };
+    radarChart = new Chart(document.getElementById('radarChart'), {
+        type: 'radar',
+        data: {
+            labels: ['Max Temp', 'UHI Intensity', 'NDBI', 'Area', 'Avg Temp'],
+            datasets: cities.map((c, i) => ({
+                label: c.city,
+                data: normalize([c.max_temp, c.uhi_intensity, Math.max(c.ndbi_mean + 1, 0), c.area_km2 / 100, c.avg_temp]),
+                borderColor: CITY_COLORS[i],
+                backgroundColor: CITY_COLORS[i] + '33',
+                pointBackgroundColor: CITY_COLORS[i],
+            }))
+        },
+        options: {
+            responsive: true,
+            plugins: { legend: { labels: { color: '#e0e0e0' } } },
+            scales: { r: { ticks: { color: '#a0a0a0', backdropColor: 'transparent' }, grid: { color: 'rgba(255,255,255,0.1)' }, pointLabels: { color: '#e0e0e0' } } }
+        }
+    });
+}
+</script>
+</body>
+</html>
